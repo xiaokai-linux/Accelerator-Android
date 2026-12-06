@@ -9,7 +9,6 @@ import android.widget.LinearLayout
 import android.widget.TextView
 import android.widget.Toast
 import androidx.appcompat.app.AppCompatActivity
-import com.google.android.material.snackbar.Snackbar
 import java.util.concurrent.atomic.AtomicBoolean
 
 /**
@@ -37,7 +36,7 @@ class MainActivity : AppCompatActivity() {
     /** 每次 onResume 刷新一次的可取消刷新器 */
     private val refreshTask = object : Runnable {
         override fun run() {
-            render()
+            safeRender()
             if (!isFinishing) mainHandler.postDelayed(this, 1000)
         }
     }
@@ -68,20 +67,48 @@ class MainActivity : AppCompatActivity() {
         }
 
         AppGlobals.uiRefresh = {
-            mainHandler.post { render() }
+            mainHandler.post { safeRender() }
         }
         TargetRegistry.onChanged = {
-            mainHandler.post { renderStats() }
+            mainHandler.post { safeRenderStats() }
         }
 
-        // 首次进入提示（仅提示一次）
         AppGlobals.appContext = applicationContext
-        if (DomainCatalog.shouldAccelerate("api.github.com") != true) {
-            Snackbar.make(findViewById(R.id.root), "域名清单加载异常", Snackbar.LENGTH_LONG).show()
+
+        // 上次启动如果崩溃过，把记录直接显示出来，不用翻日志
+        val crash = lastCrash()
+        if (crash != null) {
+            tvDetail.text = "上次启动崩溃：\n" + crash.take(1500)
+            Diag.e("MainActivity", "检测到上次崩溃记录")
         }
+
         requestNotificationPermissionIfNeeded()
-        render()
+        safeRender()
     }
+
+    /**
+     * 渲染的安全包装：任何一处渲染异常都不允许把 App 弄崩，
+     * 否则用户只会看到"闪退"且拿不到任何信息。
+     */
+    private fun safeRender() {
+        runCatching { render() }.onFailure {
+            val msg = describeError(it)
+            Diag.e("MainActivity", "render 失败: $msg")
+            runCatching { tvDetail.text = "界面渲染异常：$msg" }
+        }
+    }
+
+    private fun safeRenderStats() {
+        runCatching { renderStats() }.onFailure {
+            Diag.e("MainActivity", "renderStats 失败: ${describeError(it)}")
+        }
+    }
+
+    /** 读取上次崩溃记录（由 AccApp 写入） */
+    private fun lastCrash(): String? = runCatching {
+        val f = java.io.File(filesDir, "crash.txt")
+        if (f.exists() && f.length() > 0) f.readText() else null
+    }.getOrNull()
 
     override fun onResume() {
         super.onResume()
@@ -110,8 +137,8 @@ class MainActivity : AppCompatActivity() {
         if (AppGlobals.running) {
             AcceleratorVpnService.stop(this)
             AppGlobals.statusText = "正在停止…"
-            render()
-            mainHandler.postDelayed({ render() }, 800)
+            safeRender()
+            mainHandler.postDelayed({ safeRender() }, 800)
             return
         }
 
@@ -127,7 +154,7 @@ class MainActivity : AppCompatActivity() {
     private fun startVpn() {
         AppGlobals.statusText = getString(R.string.status_starting)
         AppGlobals.lastError = ""
-        render()
+        safeRender()
         AcceleratorVpnService.start(this)
     }
 
@@ -141,7 +168,7 @@ class MainActivity : AppCompatActivity() {
         } else {
             Toast.makeText(this, "未获得 VPN 授权，无法加速", Toast.LENGTH_LONG).show()
             AppGlobals.statusText = getString(R.string.status_idle)
-            render()
+            safeRender()
         }
     }
 

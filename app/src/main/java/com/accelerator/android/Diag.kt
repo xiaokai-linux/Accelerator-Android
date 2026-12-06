@@ -16,7 +16,16 @@ object Diag {
     enum class Level { DEBUG, INFO, WARN, ERROR }
 
     private const val CAPACITY = 500
-    private val ring = ArrayDeque<Line>(CAPACITY)
+
+    /**
+     * 环形缓冲。
+     *
+     * 注意：这里用 **java.util.LinkedList** 而不是 kotlin.collections.ArrayDeque。
+     * ArrayDeque 的 removeFirst() 是 Java 21 / API 33 才加的，
+     * 老版本 Android 上调用可能抛 NoSuchMethodError；
+     * LinkedList 的 addLast/removeFirst 在各版本都稳妥。
+     */
+    private val ring: java.util.LinkedList<Line> = java.util.LinkedList()
     private val lock = Any()
 
     @Volatile var onChange: (() -> Unit)? = null

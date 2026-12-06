@@ -39,21 +39,21 @@ internal class SelfTest(context: Context) {
         val latch = CountDownLatch(targets.size)
         targets.forEachIndexed { idx, (host, port) ->
             pool.execute {
-                results[idx] = try {
-                    checkOne(host, port)
+                try {
+                    results[idx] = checkOne(host, port)
                 } catch (e: Exception) {
-                    Result(host, port, note = describeError(e))
+                    results[idx] = Result(host, port, note = describeError(e))
                 } finally {
                     latch.countDown()
                 }
             }
         }
         latch.await(20, TimeUnit.SECONDS)
-        return results.filterNotNull().also { list ->
-            for (r in list) {
-                Diag.status(r.host, if (r.accelMs > 0) fmtMs(r.accelMs) else "失败")
-            }
+        val list = results.filterNotNull()
+        for (r in list) {
+            Diag.status(r.host, if (r.accelMs > 0) fmtMs(r.accelMs) else "失败")
         }
+        return list
     }
 
     private fun checkOne(host: String, port: Int): Result {

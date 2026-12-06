@@ -9,7 +9,8 @@ const files = fs.readdirSync(ROOT).filter(f => f.endsWith('.kt'));
 const defined = new Set();
 for (const f of files) {
   const src = fs.readFileSync(path.join(ROOT, f), 'utf8');
-  const re = /^\s*(?:internal\s+|private\s+)?(?:data\s+|enum\s+)?(?:object|class|interface)\s+([A-Z]\w*)/gm;
+  // 覆盖：object / class / interface / fun interface / data class / enum class
+  const re = /^\s*(?:internal\s+|private\s+)?(?:data\s+|enum\s+|fun\s+)?(?:object|class|interface)\s+([A-Z]\w*)/gm;
   let m;
   while ((m = re.exec(src))) defined.add(m[1]);
 }
@@ -41,6 +42,9 @@ const FRAMEWORK = new Set(FRAMEWORK_LIST);
 
 const isConstLike = (n) => /^[A-Z0-9_]{2,}$/.test(n);
 const isEnumMember = (n) => ['DEBUG', 'INFO', 'WARN', 'ERROR'].includes(n);
+// Kotlin 内置注解
+const ANNOTATIONS = new Set(['Suppress', 'Throws', 'Deprecated', 'Volatile', 'JvmStatic',
+  'JvmField', 'Synchronized', 'JvmOverloads', 'OptIn', 'RequiresApi', 'SuppressLint', 'Keep']);
 
 const problems = [];
 for (const f of files) {
@@ -54,6 +58,7 @@ for (const f of files) {
     while ((m = re.exec(code))) {
       const n = m[1];
       if (isConstLike(n) || isEnumMember(n)) continue;
+      if (ANNOTATIONS.has(n)) continue;
       if (FRAMEWORK.has(n)) continue;
       if (defined.has(n)) continue;
       problems.push(f + ':' + (i + 1) + '  未定义 <' + n + '>   ' + t.slice(0, 100));

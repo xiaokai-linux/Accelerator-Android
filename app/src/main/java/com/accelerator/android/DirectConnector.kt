@@ -22,7 +22,7 @@ internal object DirectConnector {
         var last: Exception? = null
         for (a in addresses) {
             try {
-                return connector(a, port)
+                return connector.connect(a, port)
             } catch (e: Exception) {
                 last = e
                 Diag.d("DirectConnector", "连接 ${a.hostAddress}:$port 失败 ${describeError(e)}")

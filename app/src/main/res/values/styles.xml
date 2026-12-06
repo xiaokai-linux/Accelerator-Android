@@ -1,11 +1,17 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
+    <!--
+      父主题说明：
+        MainActivity / LogActivity / HelpActivity 都继承 AppCompatActivity，
+        因此父主题必须是 AppCompat 兼容的 Material 主题。
+        Material Components 1.12.0 提供 Theme.Material3.DayNight.NoActionBar，
+        它内部已继承 Theme.AppCompat 系，可直接用于 AppCompatActivity。
+        （不要用 Theme.MaterialComponents.* 之外的自定义父主题名，Android 找不到会直接编译失败。）
+    -->
     <style name="Theme.Accelerator" parent="Theme.Material3.DayNight.NoActionBar">
         <item name="colorPrimary">@color/brand</item>
         <item name="colorOnPrimary">#FFFFFF</item>
         <item name="colorPrimaryContainer">@color/brand_accent</item>
-        <item name="android:statusBarColor">@color/brand</item>
-        <item name="android:navigationBarColor">@color/screen_bg</item>
     </style>
 
     <style name="SectionTitle">

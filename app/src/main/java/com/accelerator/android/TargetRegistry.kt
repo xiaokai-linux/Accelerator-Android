@@ -13,14 +13,19 @@ import java.util.concurrent.atomic.AtomicLong
  */
 object TargetRegistry {
 
-    data class Stat(
-        val host: String,
-        val port: Int,
-        @Volatile var count: Long = 0,
-        @Volatile var fail: Long = 0,
-        @Volatile var lastIp: String = "",
-        @Volatile var lastMs: Long = 0
-    )
+    /**
+     * 单个目标的统计。
+     *
+     * 注意：不能用 data class 把 @Volatile 写在主构造参数上
+     * （Kotlin 明确禁止），所以改成普通类 + 属性体内声明。
+     */
+    class Stat(val host: String, val port: Int) {
+        val count = AtomicLong(0)
+        val fail = AtomicLong(0)
+
+        @Volatile var lastIp: String = ""
+        @Volatile var lastMs: Long = 0L
+    }
 
     private val map = ConcurrentHashMap<String, Stat>()
 
@@ -42,7 +47,7 @@ object TargetRegistry {
 
     fun recordOk(host: String, port: Int, ip: String, elapsedMs: Long) {
         val s = stat(host, port)
-        s.count++
+        s.count.incrementAndGet()
         s.lastIp = ip
         s.lastMs = elapsedMs
         acceleratedTotal.incrementAndGet()
@@ -51,7 +56,7 @@ object TargetRegistry {
 
     fun recordFail(host: String, port: Int) {
         val s = stat(host, port)
-        s.fail++
+        s.fail.incrementAndGet()
         scheduleNotify()
     }
 
@@ -70,7 +75,9 @@ object TargetRegistry {
 
     /** 按加速次数降序 */
     fun top(limit: Int = 40): List<Stat> =
-        map.values.sortedWith(compareByDescending<Stat> { it.count }.thenByDescending { it.lastMs }).take(limit)
+        map.values
+            .sortedWith(compareByDescending<Stat> { it.count.get() }.thenByDescending { it.lastMs })
+            .take(limit)
 
     fun clear() {
         map.clear()

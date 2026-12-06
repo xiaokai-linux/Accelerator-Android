@@ -107,14 +107,14 @@ internal object X509Builder {
         if (san != null) {
             extensions.write(extension(
                 oid = OID_SAN, critical = false,
-                body = sequence(derArray(0x82, san.toByteArray(Charsets.US_ASCII)))
+                body = sequence(wrapBytes(0x82, san.toByteArray(Charsets.US_ASCII)))
             ))
         }
         val exts = extensions.toByteArray()
 
         return sequence(
             // version [0] EXPLICIT INTEGER 2
-            derArray(0xA0, integerBytes(2)),
+            wrapBytes(0xA0, integerBytes(2)),
             integerBytes(serial),
             algorithmIdentifier(),
             sequence(notBefore, notAfter),
@@ -122,7 +122,7 @@ internal object X509Builder {
             subject.encoded,
             publicKeyEncoded,
             // extensions [3] EXPLICIT SEQUENCE OF Extension
-            derArray(0xA3, sequence(exts))
+            wrapBytes(0xA3, sequence(exts))
         )
     }
 
@@ -153,10 +153,10 @@ internal object X509Builder {
         // BIT STRING，bit0 = digitalSignature, bit5 = keyCertSign, bit6 = cRLSign
         return if (isCa) {
             // 1100 0100 -> 0xC4，末尾 1 位未使用
-            derArray(0x03, byteArrayOf(0x01, 0xC4.toByte()))
+            wrapBytes(0x03, byteArrayOf(0x01, 0xC4.toByte()))
         } else {
             // digitalSignature + keyEncipherment: 1010 0000 -> 0xA0
-            derArray(0x03, byteArrayOf(0x05, 0xA0.toByte()))
+            wrapBytes(0x03, byteArrayOf(0x05, 0xA0.toByte()))
         }
     }
 
@@ -165,7 +165,7 @@ internal object X509Builder {
         else sequence(oidBytes(oid), octetString(body))
 
     private fun algorithmIdentifier(): ByteArray =
-        sequence(oidBytes(OID_SHA256_WITH_RSA), derArray(0x05, ByteArray(0)))
+        sequence(oidBytes(OID_SHA256_WITH_RSA), wrapBytes(0x05, ByteArray(0)))
 
     private fun sign(tbs: ByteArray, key: PrivateKey): ByteArray {
         val sig = Signature.getInstance("SHA256withRSA")
@@ -175,14 +175,46 @@ internal object X509Builder {
     }
 
     // ---------------- DER 基础组件 ----------------
+    //
+    // 注意：这里刻意把"打包多个元素"和"包一个已编码的 body"拆成两个**不同名字**的函数。
+    // 若都用 derArray(tag, vararg items) 与 derArray(tag, body: ByteArray) 重载，
+    // 调用 derArray(0x06, someByteArray) 会产生重载歧义（Kotlin 无法决定走哪个）。
 
-    private fun sequence(vararg items: ByteArray): ByteArray = derArray(0x30, *items)
-    private fun boolean(b: Boolean): ByteArray = derArray(0x01, if (b) 0xFF.toByte() else 0x00.toByte())
+    /** 把多个已编码的 DER 元素拼成一个 TLV */
+    private fun wrapItems(tag: Int, vararg items: ByteArray): ByteArray {
+        val bos = ByteArrayOutputStream()
+        for (item in items) bos.write(item)
+        return wrapBytes(tag, bos.toByteArray())
+    }
+
+    /** 把一段原始字节包成一个 TLV */
+    private fun wrapBytes(tag: Int, body: ByteArray): ByteArray {
+        val out = ByteArrayOutputStream()
+        out.write(tag)
+        val len = body.size
+        when {
+            len < 0x80 -> out.write(len)
+            len < 0x100 -> { out.write(0x81); out.write(len) }
+            len < 0x10000 -> { out.write(0x82); out.write(len ushr 8); out.write(len and 0xFF) }
+            else -> { out.write(0x83); out.write(len ushr 16); out.write((len ushr 8) and 0xFF); out.write(len and 0xFF) }
+        }
+        out.write(body)
+        return out.toByteArray()
+    }
+
+    private fun sequence(vararg items: ByteArray): ByteArray = wrapItems(0x30, *items)
+    private fun boolean(b: Boolean): ByteArray = wrapBytes(0x01, byteArrayOf(if (b) 0xFF.toByte() else 0x00.toByte()))
     private fun integer(v: Int): ByteArray = integerBytes(v)
-    private fun integerBytes(v: BigInteger): ByteArray = derArray(0x02, v.toByteArray())
-    private fun integerBytes(v: Int): ByteArray = derArray(0x02, BigInteger.valueOf(v.toLong()).toByteArray())
-    private fun octetString(data: ByteArray): ByteArray = derArray(0x04, data)
-    private fun bitString(data: ByteArray): ByteArray = derArray(0x03, byteArrayOf(0x00), data)
+    private fun integerBytes(v: BigInteger): ByteArray = wrapBytes(0x02, unsignedBytes(v))
+    private fun integerBytes(v: Int): ByteArray = wrapBytes(0x02, unsignedBytes(BigInteger.valueOf(v.toLong())))
+    private fun octetString(data: ByteArray): ByteArray = wrapBytes(0x04, data)
+    private fun bitString(data: ByteArray): ByteArray = wrapBytes(0x03, byteArrayOf(0x00) + data)
+
+    /** DER INTEGER 要求最高位为 0 时补一个 0x00，保证被解释为正数 */
+    private fun unsignedBytes(v: BigInteger): ByteArray {
+        val b = v.toByteArray()
+        return if (b.isNotEmpty() && (b[0].toInt() and 0x80) != 0) byteArrayOf(0x00) + b else b
+    }
 
     private fun oidBytes(oid: String): ByteArray {
         val parts = oid.split('.').map { it.toLong() }
@@ -201,27 +233,7 @@ internal object X509Builder {
                 bos.write(b)
             }
         }
-        return derArray(0x06, bos.toByteArray())
-    }
-
-    private fun derArray(tag: Int, vararg items: ByteArray): ByteArray {
-        val bos = ByteArrayOutputStream()
-        for (item in items) bos.write(item)
-        return derArray(tag, bos.toByteArray())
-    }
-
-    private fun derArray(tag: Int, body: ByteArray): ByteArray {
-        val out = ByteArrayOutputStream()
-        out.write(tag)
-        val len = body.size
-        when {
-            len < 0x80 -> out.write(len)
-            len < 0x100 -> { out.write(0x81); out.write(len) }
-            len < 0x10000 -> { out.write(0x82); out.write(len ushr 8); out.write(len and 0xFF) }
-            else -> { out.write(0x83); out.write(len ushr 16); out.write((len ushr 8) and 0xFF); out.write(len and 0xFF) }
-        }
-        out.write(body)
-        return out.toByteArray()
+        return wrapBytes(0x06, bos.toByteArray())
     }
 
     private fun encodeTime(date: Date): ByteArray {
@@ -229,11 +241,11 @@ internal object X509Builder {
         if (y in 1950..2049) {
             val fmt = java.text.SimpleDateFormat("yyMMddHHmmss'Z'", java.util.Locale.US)
             fmt.timeZone = java.util.TimeZone.getTimeZone("UTC")
-            return derArray(0x17, fmt.format(date).toByteArray(Charsets.US_ASCII))
+            return wrapBytes(0x17, fmt.format(date).toByteArray(Charsets.US_ASCII))
         }
         val fmt = java.text.SimpleDateFormat("yyyyMMddHHmmss'Z'", java.util.Locale.US)
         fmt.timeZone = java.util.TimeZone.getTimeZone("UTC")
-        return derArray(0x18, fmt.format(date).toByteArray(Charsets.US_ASCII))
+        return wrapBytes(0x18, fmt.format(date).toByteArray(Charsets.US_ASCII))
     }
 
     private fun sha1(data: ByteArray): ByteArray =

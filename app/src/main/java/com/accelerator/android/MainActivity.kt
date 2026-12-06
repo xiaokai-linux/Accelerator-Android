@@ -196,7 +196,7 @@ class MainActivity : AppCompatActivity() {
         } else {
             top.joinToString("\n") { s ->
                 val ms = if (s.lastMs > 0) fmtMs(s.lastMs) else "—"
-                "${s.host}  ${s.count}次  ${s.lastIp}  $ms"
+                "${s.host}  ${s.count.get()}次  ${s.lastIp}  $ms"
             }
         }
     }

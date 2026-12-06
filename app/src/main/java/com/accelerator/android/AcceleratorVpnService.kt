@@ -8,8 +8,6 @@ import android.content.Intent
 import android.net.VpnService
 import android.os.Build
 import android.os.ParcelFileDescriptor
-import java.net.ServerSocket
-import java.net.Socket
 import java.util.concurrent.atomic.AtomicBoolean
 
 /**
@@ -38,8 +36,6 @@ class AcceleratorVpnService : VpnService() {
     override fun onCreate() {
         super.onCreate()
         AppGlobals.appContext = applicationContext
-        AppGlobals.vpnProtectSocket = { s: Socket -> protect(s) }
-        AppGlobals.vpnProtectServerSocket = { ss: ServerSocket -> protect(ss) }
         createChannel()
         Diag.i(TAG, "服务已创建")
     }
@@ -152,8 +148,6 @@ class AcceleratorVpnService : VpnService() {
         ProxyConnection.closeAll()
         AppGlobals.running = false
         AppGlobals.statusText = "未加速"
-        AppGlobals.vpnProtectSocket = null
-        AppGlobals.vpnProtectServerSocket = null
         postUi()
         super.onDestroy()
     }

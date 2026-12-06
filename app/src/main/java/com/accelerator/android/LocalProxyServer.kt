@@ -45,8 +45,7 @@ internal class LocalProxyServer(
         val ss = java.net.ServerSocket()
         ss.reuseAddress = true
         ss.bind(java.net.InetSocketAddress(java.net.InetAddress.getLoopbackAddress(), 0), 128)
-        // 必须 protect：否则本进程连 127.0.0.1 也会被 VPN 接管，形成死循环
-        vpnProtectAny(ss)
+        // 仅监听回环地址；VPN 不添加路由且已排除本应用，无需保护 ServerSocket。
         serverSocket = ss
         port = ss.localPort
         running = true

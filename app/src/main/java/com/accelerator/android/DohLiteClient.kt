@@ -135,7 +135,7 @@ internal class DohLiteClient(context: Context) {
                 DatagramSocket().use { ds ->
                     ds.soTimeout = TIMEOUT_MS
                     val req = buildQuery(name, qt, nextId())
-                    val payload = req.toByteArray()
+                    val payload = req
                     val addr = InetAddress.getByName(server)
                     ds.send(DatagramPacket(payload, payload.size, addr, DNS_PORT))
                     val buf = ByteArray(1500)

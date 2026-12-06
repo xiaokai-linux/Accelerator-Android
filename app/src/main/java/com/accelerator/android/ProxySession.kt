@@ -36,11 +36,15 @@ internal class ProxySession(
         val t0 = System.currentTimeMillis()
         try {
             client.tcpNoDelay = true
-            val head = HttpHeadParser.readHead(client) ?: run {
+
+            val head = HttpHeadParser.readHead(client)
+            if (head == null) {
                 ProxyConnection.safeClose(client)
                 return null
             }
-            val target = HttpHeadParser.parseTarget(head) ?: run {
+
+            val target = HttpHeadParser.parseTarget(head)
+            if (target == null) {
                 writeError(client, "400 Bad Request", "无法解析目标主机")
                 return null
             }
@@ -128,7 +132,7 @@ internal class ProxySession(
             for (a in addresses) {
                 if (!ipv6Enabled && a.address.size != 4) continue
                 try {
-                    val s = connector(a, port)
+                    val s = connector.connect(a, port)
                     TargetRegistry.recordBypass()
                     return s
                 } catch (e: Exception) {
@@ -136,7 +140,7 @@ internal class ProxySession(
                 }
             }
             if (addresses.isEmpty()) {
-                val s = connector(InetAddress.getByName(host), port)
+                val s = connector.connect(InetAddress.getByName(host), port)
                 TargetRegistry.recordBypass()
                 return s
             }

@@ -2,7 +2,6 @@ package com.accelerator.android
 
 import android.util.Log
 import java.net.InetAddress
-import java.net.InetSocketAddress
 import java.net.Socket
 import java.util.concurrent.ConcurrentHashMap
 import java.util.concurrent.CountDownLatch
@@ -35,9 +34,10 @@ internal class IpSelector {
     val probeFail = AtomicLong(0)
 
     /**
-     * 从候选地址中挑出最快可连的 IP 列表（升序）。
-     * @param host 目标域名（仅用于缓存键与统计）
-     * @param port 目标端口
+     * 从候选地址中挑出最快可连的 IP，并返回已建立的连接。
+     *
+     * @param host       目标域名（仅用于缓存键与统计）
+     * @param port       目标端口
      * @param candidates 已由 [DohLiteClient] 解析出的地址
      * @param connect    用于保护/绑定网络的建连执行体（见 [ConnectorSupport]）
      */
@@ -50,32 +50,32 @@ internal class IpSelector {
         val key = "$host:$port"
         val now = System.currentTimeMillis()
 
-        val ordered = when {
-            candidates.isEmpty() -> emptyList()
-            cache[key]?.takeIf { it.expireAt > now }?.ordered
-                ?.filter { cached -> candidates.any { it.hostAddress == cached.hostAddress } }
-                ?.ifEmpty { null }
-                ?: orderByMeasure(candidates, port, connect)
-            else -> orderByMeasure(candidates, port, connect)
-        }
+        // 1) 先用缓存里"仍然有效且仍在候选列表中"的排序
+        val cached: List<InetAddress>? = cache[key]
+            ?.takeIf { it.expireAt > now }
+            ?.ordered
+            ?.filter { old -> candidates.any { it.hostAddress == old.hostAddress } }
+            ?.takeIf { it.isNotEmpty() }
+
+        // 2) 缓存可用就直接用，否则现场测速
+        val ordered: List<InetAddress> = cached ?: orderByMeasure(candidates, port, connect)
 
         var lastError: Exception? = null
 
         // 按测速结果依次尝试（测速本身已建连过，这里重新建连）
         for (addr in ordered) {
             try {
-                val s = connect(addr, port)
-                cache[key] = Entry(ordered, now + TTL_OK)
+                val s = connect.connect(addr, port)
+                cache[key] = Entry(ordered, System.currentTimeMillis() + TTL_OK)
                 return s
             } catch (e: Exception) {
                 lastError = e
                 probeFail.incrementAndGet()
                 // 这个 IP 刚失败，缩短缓存时间，尽快重新排序
-                cache[key] = Entry(ordered, now + TTL_BAD)
+                cache[key] = Entry(ordered, System.currentTimeMillis() + TTL_BAD)
             }
         }
 
-        // 全都失败时直连域名让内核再试一次（例如 DNS 有变动）
         throw java.io.IOException("所有候选 IP 均连接失败: $key", lastError)
     }
 
@@ -102,7 +102,7 @@ internal class IpSelector {
                 probeCount.incrementAndGet()
                 var s: Socket? = null
                 try {
-                    s = connect(addr, port)
+                    s = connect.connect(addr, port)
                     val ms = (System.nanoTime() - t0) / 1_000_000
                     results.add(Measured(addr, ms))
                 } catch (e: Exception) {
@@ -117,7 +117,7 @@ internal class IpSelector {
 
         latch.await(PROBE_TOTAL_TIMEOUT_MS, TimeUnit.MILLISECONDS)
         val ordered = results.sortedBy { it.ms }.map { it.addr }
-        return if (ordered.isEmpty()) distinct.toList() else ordered
+        return if (ordered.isEmpty()) distinct else ordered
     }
 
     fun clear() {

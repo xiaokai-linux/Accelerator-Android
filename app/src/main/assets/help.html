@@ -1,0 +1,120 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>加速器 · 帮助</title>
+<style>
+    :root {
+        --bg: #f5f7f5; --fg: #1c1c1c; --sub: #5f6368; --card: #ffffff;
+        --brand: #1b5e20; --accent: #43a047; --ok: #2e7d32; --warn: #ef6c00; --bad: #c62828;
+        --code: #eceff1;
+    }
+    @media (prefers-color-scheme: dark) {
+        :root { --bg: #121312; --fg: #ececec; --sub: #a0a6a3; --card: #1e1f1e; --code: #2a2c2b; }
+    }
+    * { box-sizing: border-box; }
+    body {
+        margin: 0; padding: 16px 16px 40px; background: var(--bg); color: var(--fg);
+        font-family: -apple-system, "Segoe UI", Roboto, "PingFang SC", "Microsoft YaHei", sans-serif;
+        font-size: 15px; line-height: 1.7;
+    }
+    h1 { font-size: 21px; color: var(--brand); margin: 4px 0 14px; }
+    h2 { font-size: 17px; margin: 26px 0 10px; padding-left: 10px; border-left: 4px solid var(--accent); }
+    h3 { font-size: 15px; margin: 18px 0 6px; color: var(--brand); }
+    p, li { color: var(--fg); }
+    .sub { color: var(--sub); font-size: 13px; }
+    .card { background: var(--card); border-radius: 14px; padding: 14px 16px; margin: 10px 0; box-shadow: 0 1px 3px rgba(0,0,0,.06); }
+    code { background: var(--code); padding: 1px 5px; border-radius: 5px; font-size: 13px; }
+    pre { background: var(--code); padding: 10px 12px; border-radius: 10px; overflow-x: auto; font-size: 12.5px; }
+    .site { display: flex; gap: 8px; align-items: center; }
+    .map { width: 100%; border-collapse: collapse; font-size: 13px; }
+    .map th, .map td { border: 1px solid var(--code); padding: 8px; text-align: left; vertical-align: top; }
+    .map th { background: rgba(67,160,71,.12); }
+    .chips { display: flex; flex-wrap: wrap; gap: 6px; }
+    .chip { background: rgba(27,94,32,.12); color: var(--ok); padding: 2px 9px; border-radius: 20px; font-size: 12px; }
+    details { margin: 10px 0; }
+    summary { cursor: pointer; font-weight: 600; color: var(--brand); padding: 6px 0; }
+    summary:focus { outline: 2px solid var(--accent); border-radius: 6px; }
+    .badge { display: inline-block; padding: 1px 8px; border-radius: 20px; font-size: 12px; color: #fff; }
+    .badge.ok { background: var(--ok); }
+    .badge.warn { background: var(--warn); }
+    .badge.bad { background: var(--bad); }
+    a { color: var(--brand); }
+    .kv { display: grid; grid-template-columns: 96px 1fr; gap: 4px 10px; font-size: 13.5px; }
+    .kv span:first-child { color: var(--sub); }
+</style>
+</head>
+<body>
+
+<h1>加速器 · 帮助</h1>
+<p class="sub">基于 FastGithub 原理的 Android 端实现 · 仅加速 GitHub 相关域名 · 非 VPN 隧道 / 不加密流量</p>
+
+<h2>一、它到底做了什么</h2>
+<div class="card">
+<p>FastGithub 的核心是"<b>本地分流 + 纯净 DNS + 优选 IP</b>"，本 App 按 Android 平台能力一一对应实现：</p>
+<div class="chips">
+    <span class="chip">DNS-over-TLS 纯净解析</span>
+    <span class="chip">TCP 并发测速选最快 IP</span>
+    <span class="chip">域名白名单分流</span>
+    <span class="chip">本地正向代理</span>
+    <span class="chip">可选的自签 CA</span>
+</div>
+<p class="sub" style="margin-top:10px">不属于它的能力：翻墙、突破地域限制、给游戏加速、给流量加密。没有这些功能，也不打算做。</p>
+</div>
+
+<h2>二、原理对照表：FastGithub → 本 App</h2>
+<table class="map">
+<tr><th>FastGithub 模块</th><th>本 App 的实现</th><th>说明</th></tr>
+<tr><td>@dnscrypt-proxy<br>+ 8.8.8.8 / 119.29.29.29 回退</td><td><code>DnsResolver.kt</code><br>DoT: 223.5.5.5 / 119.29.29.29<br>→ 回退 8.8.8.8 / 1.1.1.1</td><td>Android 自带 <code>DnsResolver</code> 支持 DoT 与 UDP 回退，等价于 dnscrypt-proxy 的明文上游 + 加密上游组合。</td></tr>
+<tr><td>IPAddressService 测速</td><td><code>AddressTester.kt</code><br>并发 TCP 建连 + 2 秒超时</td><td>对每个 A/AAAA 记录并行建连，按耗时升序排列，最快 IP 排第一。</td></tr>
+<tr><td>DomainPattern / appsettings.*.json</td><td><code>DomainCatalog.kt</code><br>通配符 <code>*</code> 匹配</td><td><code>*</code> 表示除点以外的任意 0~多个字符，最长后缀优先（与 FastGithub 的排序规则一致）。</td></tr>
+<tr><td>ListenHttpProxy（Kestrel 正向代理）</td><td><code>LocalHttpProxy.kt</code><br>127.0.0.1:随机端口</td><td>只监听回环地址，不对外暴露；VPN 通道把命中域名转发过来。</td></tr>
+<tr><td>TunnelMiddleware（CONNECT 隧道）</td><td><code>ProxySession.kt</code></td><td>解析 CONNECT 目标，按清单决定"优选 IP 直连"还是"原样放过"。</td></tr>
+<tr><td>HttpClientHandler（TLS 直连 + SNI）</td><td><code>TlsEngine.kt</code></td><td>拿优选 IP 后按域名做 TLS 握手，上游证书严格校验（含主机名）。</td></tr>
+<tr><td>HttpReverseProxyMiddleware</td><td><code>RouteResolver.kt</code></td><td>把命中域名解析到本地代理，其余走系统原路径。</td></tr>
+<tr><td>CertService（自签 CA）</td><td><code>CaStore.kt</code></td><td>首次需要时生成 RSA 2048 自签 CA，私钥只留本机。</td></tr>
+<tr><td>WinDivert / hosts 注入</td><td>无（Android 不允许）</td><td>改用 Android 官方 <code>VpnService</code> 的"按应用分流"，无需 root。</td></tr>
+</table>
+
+<h2>三、使用步骤</h2>
+<div class="card">
+<ol>
+<li>打开 App，点 <b>开始加速</b>；首次会弹出系统 VPN 授权，选择<b>允许</b>。</li>
+<li>状态变为"加速中"后，直接打开 GitHub 网页、GitHub App 或进行 <code>git clone</code> 即可。</li>
+<li>停止：点 <b>停止加速</b>（或从通知栏停止）。系统 VPN 会自动撤销。</li>
+</ol>
+</div>
+
+<h2>四、证书（可选）</h2>
+<p>只有需要"URL 级改写 / CDN 替换"这类中间人能力时才需要安装证书。安卓 7 以上，用户证书默认<b>不被其他 App 信任</b>，需要手动指定为"VPN 和应用"。</p>
+<h3>安装方法</h3>
+<pre>1) App 内「证书管理」→「导出 CA 到下载目录」
+2) 系统设置 → 安全 → 加密与凭据 → 安装证书 → CA 证书 → 选择下载的 .crt 文件
+3) 若提示"证书已安装但不被信任"：设置 → 安全 → 信任的凭据 → 用户 → 展开该 CA
+   → 应用 → 勾选"VPN 和应用"（Android 11+ 需要该步）</pre>
+<p class="sub">⚠ 请像对待密码一样对待 CA 私钥：任何人拿到它就能伪造你信任的网站证书。不需要时请删除该 CA。</p>
+
+<h2>五、常见问题</h2>
+<details>
+<summary>为什么"连通性测试"里 GitHub 还是显示慢？</summary>
+<p>测速只统计 <b>TCP 握手 + TLS 握手</b>时间。GitHub 的静态资源（GitHub assets / user-images）位于境外 CDN，本 App 做的是"挑选其中最快、最稳定的 IP"，无法改变物理链路本身。相比原先被 DNS 污染指向错误 IP 的情况，通常会有明显改善。</p>
+</details>
+<details>
+<summary>开启了其他代理 / 加速软件怎么办？</summary>
+<p>同一时间只能有一个 App 持有系统 VPN。请先关闭其他 VPN / 代理类应用，再启动本 App。若设备本身设置了全局 HTTP 代理，本 App 会把未命中域名的流量原样放回系统代理。</p>
+</details>
+<details>
+<summary>会不会拖慢正常上网？</summary>
+<p>未命中清单的域名（绝大多数流量）只做 IP 包转发，不做 TLS 解密、不做二次加密，额外开销主要来自一层回环转发。若发现某个网站异常，可尝试关闭本 App 对比。</p>
+</details>
+<details>
+<summary>怎样增删加速域名？</summary>
+<p>编辑 <code>app/src/main/java/com/accelerator/android/DomainCatalog.kt</code> 的 <code>PATTERNS</code> 列表后重新编译安装即可。</p>
+</details>
+
+<h2>六、合规声明</h2>
+<p class="sub">本应用不提供、不建立、不使用任何"自行建立"的国际通信信道。所有数据最终都通过运营商正常的国际出入口通道到达目标服务器，传输内容既未二次加密，也未做任何境外中转。请遵守所在国家或地区关于网络接入的法律法规。</p>
+
+</body>
+</html>

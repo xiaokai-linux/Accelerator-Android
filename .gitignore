@@ -1,0 +1,32 @@
+# ---- Gradle / Android 构建产物 ----
+*.iml
+.gradle/
+/local.properties
+/.idea/
+.DS_Store
+/build
+/captures
+.externalNativeBuild
+.cxx
+local.properties
+
+# 产出的 APK / AAB / 中间文件
+app/build/
+build/
+*.apk
+*.aab
+*.ap_
+*.dex
+*.class
+
+# 日志与临时文件
+*.log
+*.hprof
+/tmp/
+
+# 签名文件（千万不要提交私钥！）
+*.jks
+*.keystore
+*.p12
+key.properties
+keystore.properties

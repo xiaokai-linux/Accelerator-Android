@@ -1,0 +1,34 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="readme_html"><![CDATA[
+<h2>这是什么</h2>
+<p>移植自 <b>FastGithub</b>（GitHub 加速工具）思路的安卓端实现。它<b>不是翻墙 / VPN 隧道工具</b>，也不会给流量做任何额外加密：全部流量都走「公用电信网提供的国际出入口信道」，App 只做三件事——</p>
+<ol>
+<li><b>纯净解析</b>：用自建 DNS-over-TLS 客户端向 223.5.5.5 / 119.29.29.29 等上游查询 GitHub 相关域名，绕开被污染或被劫持的运营商 DNS；</li>
+<li><b>选最快的 IP</b>：对同一域名的多个 A/AAAA 记录并行做 TCP 建连测速，按耗时升序排列，最快者优先；</li>
+<li><b>本地分流</b>：只有清单内的域名才被接管并加速，其余流量原样直连。</li>
+</ol>
+
+<h2>加速哪些网站</h2>
+<p>github.com、*.github.com、*.githubusercontent.com、github.io、githubassets.com、gist、api.github.com、githubstatus.com 等。可在代码 <code>DomainCatalog.kt</code> 中增删。</p>
+
+<h2>三种常见场景</h2>
+<table border="1" cellpadding="6" cellspacing="0" style="border-collapse:collapse;font-size:13px">
+<tr style="background:#E8F5E9"><th>场景</th><th>做法</th><th>效果</th></tr>
+<tr><td>GitHub 网页/API</td><td>纯净解析 + 优选 IP + 直连</td><td>消除"域名被解析到错误 IP"导致的卡死</td></tr>
+<tr><td>git clone / releases 下载</td><td>同上（TCP 层加速）</td><td>大文件下载更稳定，少断流</td></tr>
+<tr><td>CDN 资源加载失败</td><td>需要额外改写（默认关闭）</td><td>需安装自签 CA，属高级功能</td></tr>
+</table>
+
+<h2>关于证书</h2>
+<p>不改写时<b>不需要安装证书</b>。安装证书后，本 App 可为每个域名动态签发证书，从而参与 URL 级调整（如 CN 镜像替换）。CA 私钥只保存在本机私有目录。</p>
+
+<h2>合规与安全</h2>
+<ul>
+<li>不做流量加密、不做隧道，不提供任何境外信道；</li>
+<li>上游证书严格校验（系统 CA + 主机名），不忽略证书错误；</li>
+<li>日志仅在内存中保留最近 500 条，不落盘、不上传；</li>
+<li>停止：主界面「停止加速」，系统 VPN 会自动撤销。</li>
+</ul>
+]]></string>
+</resources>

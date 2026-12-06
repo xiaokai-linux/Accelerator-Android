@@ -1,0 +1,29 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">加速器</string>
+
+    <string name="status_idle">未加速</string>
+    <string name="status_running">加速中</string>
+    <string name="status_starting">正在启动…</string>
+    <string name="status_failed">启动失败</string>
+
+    <string name="btn_start">开始加速</string>
+    <string name="btn_stop">停止加速</string>
+    <string name="btn_ca">证书</string>
+    <string name="btn_logs">日志</string>
+    <string name="btn_help">帮助</string>
+
+    <string name="section_check">连通性自检</string>
+    <string name="section_stats">流量与命中</string>
+    <string name="section_targets">热点域名（本会话）</string>
+    <string name="section_tools">工具</string>
+    <string name="section_domains">已加速域名</string>
+
+    <string name="channel_vpn">加速服务</string>
+    <string name="notif_title">加速器运行中</string>
+    <string name="notif_text">已开启 GitHub 域名智能加速</string>
+    <string name="vpn_label">加速器 · GitHub 加速</string>
+
+    <string name="title_ca_help">证书与帮助</string>
+    <string name="disclaimer">本工具不提供任何境外信道，不加密流量，仅优化 GitHub 相关域名的连接路径。</string>
+</resources>

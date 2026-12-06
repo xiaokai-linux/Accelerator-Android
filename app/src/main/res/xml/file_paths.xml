@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<paths>
+    <!-- 导出的 CA 证书放在 App 私有 files/ca 下，通过 FileProvider 分享给系统"安装证书"流程 -->
+    <files-path name="ca" path="ca/" />
+</paths>

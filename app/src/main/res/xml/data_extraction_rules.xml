@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<data-extraction-rules>
+    <cloud-backup>
+        <!-- CA 私钥属于敏感数据：云备份中最少化 -->
+        <exclude domain="file" path="ca/" />
+    </cloud-backup>
+    <device-transfer>
+        <exclude domain="file" path="ca/" />
+    </device-transfer>
+</data-extraction-rules>

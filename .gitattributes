@@ -1,0 +1,23 @@
+# 默认统一按 LF 存储，避免 Windows 编辑器把文件改成 CRLF 后
+# 导致 GitHub Actions 里的 shell 脚本 / YAML 出问题
+* text=auto eol=lf
+
+# 明确的文本类型
+*.kt      text eol=lf
+*.kts     text eol=lf
+*.xml     text eol=lf
+*.yml     text eol=lf
+*.yaml    text eol=lf
+*.md      text eol=lf
+*.html    text eol=lf
+*.js      text eol=lf
+*.pro     text eol=lf
+*.properties text eol=lf
+gradlew   text eol=lf
+
+# 二进制
+*.jar     binary
+*.png     binary
+*.jpg     binary
+*.apk     binary
+*.jks     binary

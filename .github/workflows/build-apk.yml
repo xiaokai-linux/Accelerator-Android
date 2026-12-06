@@ -1,0 +1,61 @@
+name: build-apk
+
+# 推送到 GitHub 后自动：跑单元测试 → 打 release APK（debug 签名，可直接安装）→ 上传 Artifact
+# 也可以手动触发：Actions 页面 → build-apk → Run workflow
+on:
+  push:
+    branches: [ main, master ]
+  pull_request:
+    branches: [ main, master ]
+  workflow_dispatch:
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Set up JDK 17
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+
+      - name: Setup Gradle
+        uses: gradle/actions/setup-gradle@v4
+
+      # 本工程只提供了 gradle-wrapper.properties，没有 gradlew 脚本。
+      # 这里用系统 gradle 现场生成 wrapper，后续统一用 ./gradlew（版本由 properties 锁定为 8.9）。
+      - name: Generate Gradle wrapper
+        run: gradle wrapper --gradle-version 8.9 --distribution-type bin
+
+      - name: Make gradlew executable
+        run: chmod +x ./gradlew
+
+      - name: Unit tests
+        run: ./gradlew testDebugUnitTest --no-daemon --stacktrace
+
+      # 若上一步失败，仍然继续尝试打包，方便看清是代码问题还是用例问题
+      - name: Assemble release (debug-signed)
+        if: always()
+        run: ./gradlew assembleRelease --no-daemon --stacktrace
+
+      - name: Upload APK
+        uses: actions/upload-artifact@v4
+        with:
+          name: accelerator-android-apk
+          path: app/build/outputs/apk/release/*.apk
+          if-no-files-found: error
+          retention-days: 30
+
+      - name: Upload test report
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: unit-test-report
+          path: app/build/reports/tests/
+          if-no-files-found: ignore
+          retention-days: 7

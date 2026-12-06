@@ -1,0 +1,39 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  网络安全配置
+  1) 信任系统证书 + 用户安装的证书（用户在此安装本 App 生成的自签 CA，用于证书钉扎/调试抓包工具）
+  2) 本 App 自身的出站连接（直连 + 系统 VPN/HTTPS 代理）信任用户 CA 与系统 CA
+  注意：App 作为正向代理时对上游服务器使用的是「应用层自备信任库」（TrustManagers.userStore()），
+        不受这里的系统/用户信任库限制，因此上游 TLS 校验是严格的。
+-->
+<network-security-config>
+    <base-config cleartextTrafficPermitted="true">
+        <trust-anchors>
+            <certificates src="system" />
+        </trust-anchors>
+    </base-config>
+
+    <domain-config cleartextTrafficPermitted="true">
+        <domain includeSubdomains="true">localhost</domain>
+        <trust-anchors>
+            <certificates src="system" />
+            <certificates src="user" />
+        </trust-anchors>
+    </domain-config>
+
+    <domain-config cleartextTrafficPermitted="true">
+        <domain includeSubdomains="true">0.0.0.0</domain>
+        <trust-anchors>
+            <certificates src="system" />
+            <certificates src="user" />
+        </trust-anchors>
+    </domain-config>
+
+    <!-- 兜底：本 App 所有出站连接也信任用户 CA（仅限调试/自签场景） -->
+    <debug-overrides>
+        <trust-anchors>
+            <certificates src="system" />
+            <certificates src="user" />
+        </trust-anchors>
+    </debug-overrides>
+</network-security-config>

@@ -140,16 +140,3 @@ internal class IpSelector {
         private const val TTL_BAD = 60_000L        // 与 problemElapsedExpiration 一致
     }
 }
-
-/** 带超时的建连：失败抛异常。 */
-internal fun connectWithTimeout(addr: InetAddress, port: Int, timeoutMs: Int = IpSelector.PROBE_TIMEOUT_MS): Socket {
-    val s = Socket()
-    try {
-        s.tcpNoDelay = true
-        s.connect(InetSocketAddress(addr, port), timeoutMs)
-        return s
-    } catch (e: Exception) {
-        runCatching { s.close() }
-        throw e
-    }
-}

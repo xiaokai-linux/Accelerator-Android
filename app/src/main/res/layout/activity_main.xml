@@ -102,7 +102,7 @@
 
             <!-- 流量与命中 -->
             <com.google.android.material.card.MaterialCardView
-                style="@style/Card"
+                android:layout_marginTop="12dp"
                 app:cardBackgroundColor="@color/card_bg"
                 app:cardCornerRadius="16dp"
                 app:cardElevation="0dp"
@@ -134,7 +134,7 @@
 
             <!-- 自检 -->
             <com.google.android.material.card.MaterialCardView
-                style="@style/Card"
+                android:layout_marginTop="12dp"
                 app:cardBackgroundColor="@color/card_bg"
                 app:cardCornerRadius="16dp"
                 app:cardElevation="0dp"
@@ -203,7 +203,7 @@
 
             <!-- 热点域名 -->
             <com.google.android.material.card.MaterialCardView
-                style="@style/Card"
+                android:layout_marginTop="12dp"
                 app:cardBackgroundColor="@color/card_bg"
                 app:cardCornerRadius="16dp"
                 app:cardElevation="0dp"
@@ -231,7 +231,7 @@
 
             <!-- 工具 -->
             <com.google.android.material.card.MaterialCardView
-                style="@style/Card"
+                android:layout_marginTop="12dp"
                 app:cardBackgroundColor="@color/card_bg"
                 app:cardCornerRadius="16dp"
                 app:cardElevation="0dp"

@@ -227,9 +227,6 @@ class HelpActivity : AppCompatActivity() {
             .show()
     }
 
-    private fun nowStr(): String =
-        java.text.SimpleDateFormat("yyyy-MM-dd HH:mm", java.util.Locale.CHINA).format(java.util.Date())
-
     companion object {
         const val EXTRA_TAB = "tab"
     }

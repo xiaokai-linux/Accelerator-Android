@@ -66,7 +66,21 @@ class AcceleratorVpnService : VpnService() {
 
     private fun startAcceleration() {
         running = true
-        startForeground(NOTIF_ID, buildNotification("正在建立加速通道…"))
+        // Android 12(API 31) 起 startForeground 必须指明类型；Android 13+ 若用户拒绝
+        // 通知权限，这里可能抛异常。用户拒绝通知不应导致加速不可用，故容错处理。
+        val notification = buildNotification("正在建立加速通道…")
+        runCatching {
+            if (Build.VERSION.SDK_INT >= 34) {
+                // FOREGROUND_SERVICE_TYPE_SPECIAL_USE = 1 << 30（API 34 新增）
+                // 直接引用 ServiceInfo 常量在低版本会 NoSuchFieldError，这里用字面值。
+                startForeground(NOTIF_ID, notification, 1 shl 30)
+            } else {
+                startForeground(NOTIF_ID, notification)
+            }
+        }.onFailure {
+            Diag.w(TAG, "startForeground 失败（可能未授予通知权限）：${it.message}")
+            // 继续运行：VPN 本身不依赖前台通知，只是更容易被系统回收
+        }
 
         Thread({
             try {

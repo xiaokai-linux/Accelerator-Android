@@ -32,8 +32,16 @@ object TargetRegistry {
     @Volatile private var pendingNotify = false
     @Volatile var onChanged: (() -> Unit)? = null
 
+    /**
+     * 取或建一个 Stat。
+     * 不用 ConcurrentHashMap.getOrPut：Kotlin 对并发 Map 的 getOrPut 在
+     * 返回 null 时行为不确定，改用 computeIfAbsent 更稳。
+     */
+    private fun stat(host: String, port: Int): Stat =
+        map.computeIfAbsent("$host:$port") { Stat(host, port) } ?: Stat(host, port)
+
     fun recordOk(host: String, port: Int, ip: String, elapsedMs: Long) {
-        val s = map.getOrPut("$host:$port") { Stat(host, port) }
+        val s = stat(host, port)
         s.count++
         s.lastIp = ip
         s.lastMs = elapsedMs
@@ -42,7 +50,7 @@ object TargetRegistry {
     }
 
     fun recordFail(host: String, port: Int) {
-        val s = map.getOrPut("$host:$port") { Stat(host, port) }
+        val s = stat(host, port)
         s.fail++
         scheduleNotify()
     }

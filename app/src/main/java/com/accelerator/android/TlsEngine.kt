@@ -111,7 +111,9 @@ internal object TlsEngine {
         override fun isValid(): Boolean = true
         override fun putValue(name: String?, value: Any?) {}
         override fun removeValue(name: String?): Any? = null
-        override fun getRequestedServerNames(): MutableList<javax.net.ssl.SNIServerName> = mutableListOf()
+        // 注意：getRequestedServerNames 是 API 24 才加入的方法，
+        // 本工程 minSdk=23，因此不能在这里覆盖它（否则 23 上会 NoClassDefFoundError）。
+        // 默认 HostnameVerifier 也不依赖它。
     }
 
     private object DummyCtx : javax.net.ssl.SSLSessionContext {
